@@ -41,7 +41,25 @@ Tax Agent Harness 把大模型的任务理解与工具选择，和确定性的�
 | 上下文管理 | 每轮上下文 ≤6000 字符，大结果压缩成摘要，需要时用 `recall_context` 分页取回原文 |
 | 异常恢复 | 只读工具有限重试，写入永不自动重试，连续错误熔断，结果未知只走只读核验 |
 
-另有复赛视频提到的扩展：回复语气、批量保存与复核（2–20 张，单事务全成或全不改）、扫描件票面金额确认、审计 CSV 导出。
+另有扩展能力：回复语气、批量保存与复核（2–20 张，单事务全成或全不改）、扫描件票面金额确认、审计 CSV 导出。
+
+## 界面演示
+
+以下截图来自 **2026-11-22 的浏览器复核**，使用官方合成数据，展示工作台中的任务执行与审核保护流程。
+
+<p align="center">
+  <img src="docs/evidence/UI_CHECKS_20261122/01-进度中文工具名.png" alt="工作台中的业务化工具执行进度" width="48%">
+  <img src="docs/evidence/T51_MONTH_AND_CSV_20261122/01-没提过月份-月份框为空按钮禁用.png" alt="未提供月份时审核查询按钮保持禁用" width="48%">
+</p>
+<p align="center"><sub>左：工具执行状态使用业务名称展示；右：用户没有提供月份时，系统不擅自猜测，也不会直接发起审核查询。</sub></p>
+
+<p align="center">
+  <img src="docs/evidence/T51_MONTH_AND_CSV_20261122/02-选好月份后按钮可用.png" alt="选择查询月份后审核查询入口启用" width="48%">
+  <img src="docs/evidence/T51_MONTH_AND_CSV_20261122/03-查询后审核页有发票.png" alt="Agent 完成当轮发票查询后审核页展示可核对发票" width="48%">
+</p>
+<p align="center"><sub>左：明确选择月份后才允许查询；右：审核页只展示 Agent 本轮实际查询到的发票。</sub></p>
+
+**关键设计：** 模型负责理解任务和选择工具；可信会话、权限、字段白名单和一次性授权由服务端校验；写入通过 `operationId` 幂等控制，并在事务中回读数据库。只有实际结果与批准值一致、返回 `verified=true`，才算保存成功；审计记录只保留必要的脱敏元数据。
 
 ## 系统架构
 
@@ -228,13 +246,13 @@ cd frontend && npm run verify  # 前端类型检查、Lint、Vitest、构建
 <details>
 <summary>最近一次验证结果</summary>
 
-测试数为 2026-11-22 推送的 `b0c8b62`（含 T49–T51）；全新检出与 CI 为 2026-11-21 的 T45–T48 提交；其余为 2026-11-20 提交 `220b26c` / `64e4a63`。逐项证据见 [TASKS.md](TASKS.md) T38–T51 与 `docs/evidence/`。
+后端与前端本地测试数来自 2026-11-22 的 `b0c8b62`（含 T49–T51）；T52（2026-11-24）仅同步说明文档。主分支最新全新检出 CI 为 2026-11-24 的 `be868625`，四个作业全部通过。早期专项证据仍按各自提交与日期记录，不能把不同时间点的结果混为同一次验证。逐项证据见 [关键运行记录索引](docs/evidence/README.md)。
 
 | 验证项 | 结果 |
 | --- | --- |
 | Java 21 Maven 全量测试 | 353 passed，0 failures，0 errors，0 skipped |
 | 前端 `npm run verify`（TypeScript、ESLint、Vitest、Vite build） | 通过；Vitest 63 passed |
-| 全新检出 + 空 Maven 缓存：在线 test/package、JAR 内含 React 页面、新库初始化、loopback 健康检查、离线复跑 | macOS 本机 Wrapper 3.9.9 与 Maven 3.6.3 均通过（基于 `05bfcab`，351 项）；GitHub Actions run `44916473839` Ubuntu / Windows / macOS（Wrapper 3.9.9）与 Ubuntu（Maven 3.6.3）四作业全绿（基于 `7d20c66`，各 351 项）；T49–T51 之后未重跑 |
+| 全新检出 + 空 Maven 缓存：在线 test/package、JAR 内含 React 页面、新库初始化、loopback 健康检查、离线复跑 | GitHub Actions run [`45414571800`](https://github.com/SuperGh2233/tax-agent-harness/actions/runs/45414571800)（2026-11-24，main `be868625`）四个作业全部通过；Ubuntu 作业后端测试 353/0/0/0。此前 run `44916473839`（2026-11-21）四作业也全绿 |
 | 故障注入（真实 JAR + 本机桩模型） | 8 个场景 40 项通过 |
 | 真实模型 `qwen3.7-flash`：受控保存对比、30 轮长对话、大工具结果分页取回 | 程序行为项全部通过（模型行为项单列，见 T37–T39） |
 | 真实模型 `qwen3.8-flash`（最终比赛型号）：扫描件识别、2 张批量保存 | 通过（`docs/evidence/T47_T48_QWEN38_20261121/`） |
@@ -265,35 +283,39 @@ cd frontend && npm run verify  # 前端类型检查、Lint、Vitest、构建
 ```
 
 > [!NOTE]
-> 根目录下的两个 `赛题二：…` 目录及同名 `.zip`、项目计划书 `.docx` 是官方比赛原件；`财税AgentHarness-提交包-*.zip`、`演示讲稿.md`、`DEMO_SCRIPT.md` 是提交用材料。它们都不参与构建，也不要编辑官方原件。
+> 仓库仍跟踪了初赛材料包中的部分官方样例文件及项目计划书；它们属于比赛归档资料，不参与构建。公开展示前应确认其分发授权。复赛材料与最终提交包不属于项目运行依赖。
 
 ## 文档
 
 | 文档 | 内容 |
 | --- | --- |
-| [作品使用说明](作品使用说明.md) | 浏览器工作台的操作说明 |
-| [自主创新说明](自主创新说明.md) | 创新点与前后对比数据 |
-| [独立复现指南](REPRODUCE.md) | 环境准备、构建、初始化、启动与排障 |
-| [复赛契约](docs/FINAL_ROUND_CONTRACT.md) | 复赛范围与约束（优先于初赛契约） |
-| [初赛契约](docs/BUSINESS_CONTRACT.md) | 初赛冻结边界与回归基线 |
+| [自主创新说明](自主创新说明.md) | 核心设计取舍与前后对比验证 |
+| [作品使用说明](作品使用说明.md) | 本地工作台的身份、Agent、能力、文件与任务操作 |
+| [独立复现指南](REPRODUCE.md) | 环境准备、构建、合成数据初始化、启动与排障 |
+| [复赛契约](docs/FINAL_ROUND_CONTRACT.md) | 功能范围与安全约束 |
+| [关键运行证据](docs/evidence/README.md) | 自动化、真实模型、浏览器与故障注入证据 |
 | [文档索引](docs/index.md) | 详细设计与技术契约 |
-| [任务台账](TASKS.md) | 开发进度、验收证据与遗留事项 |
-| [交付检查清单](RELEASE_CHECKLIST.md) | 比赛交付材料、白名单与检查项 |
-| [开发交接说明](docs/agent-handoff.md) | 当前代码状态、验证证据与接手顺序 |
-| [复赛演示讲稿](演示讲稿.md) / [初赛演示脚本](DEMO_SCRIPT.md) | 录屏流程与口播 |
 | [前端说明](frontend/README.md) | React 工作台开发与构建 |
-| [项目计划书](财税_Agent_Harness_项目计划书_V1.1_共享任务池.docx) · [官方初赛材料](赛题二：财税Harness初赛材料包-v1.1.0/) | 比赛背景、官方规则与合成样例数据 |
 
-## 当前状态
+<details>
+<summary>维护者资料与比赛归档（不属于运行依赖）</summary>
 
-> [!NOTE]
-> 复赛作品已提交（提交包 `财税AgentHarness-提交包-20261123.zip`）。
+- [开发任务台账](TASKS.md)：阶段记录、验收过程与历史遗留事项。
+- [交付检查清单](RELEASE_CHECKLIST.md)：比赛材料白名单与发布检查。
+- [开发交接说明](docs/agent-handoff.md)：维护者接手顺序和历史验证快照。
+- [演示脚本](DEMO_SCRIPT.md) / [演示讲稿](演示讲稿.md)：比赛演示流程存档。
 
-- **已完成**：复赛范围（`docs/FINAL_ROUND_CONTRACT.md`）的 T28–T43；四项可选扩展 T45–T48，有全新检出、CI、`qwen3.8-flash` 真实模型与浏览器证据；T49–T51（界面改版与动效、业务化工具名、可操作的空审核页、审计 CSV 导出、规则正文导入检查）已推送（`b0c8b62`）并通过自动化测试。
-- **未补做的验证**：T49–T51 新界面的浏览器复核，以及之后的全新检出 / CI 重跑。
-- 本系统用于比赛演示与技术验证，不具备生产环境所需的认证、部署、防篡改审计和运维能力。
+初赛材料包中的部分样例文件和项目计划书目前仍由仓库跟踪；它们不参与构建。公开展示前应确认相关材料的分发授权。复赛要求文件与最终提交包不属于项目运行依赖。
+</details>
 
-接手开发请先读 [开发交接说明](docs/agent-handoff.md)，再看 [TASKS.md](TASKS.md)。
+## 项目状态与适用边界
+
+- **主分支 CI**：2026-11-24 的 main 提交 `be868625`，全新检出 workflow run [`45414571800`](https://github.com/SuperGh2233/tax-agent-harness/actions/runs/45414571800) 四个作业全部成功；Ubuntu 作业完成 353 项后端测试，0 failures / 0 errors。
+- **最近一次本地全量验证**：2026-11-22，`mvn test` 为 353/0/0/0；`cd frontend && npm run verify` 通过，Vitest 63 项。随后 T52 仅修改说明文档，没有改动业务代码。
+- **可复现范围**：JDK 21、Maven 3.6.3+；使用官方合成种子、独立临时 SQLite 数据库和 loopback 地址，可在本机完成构建、启动与演示。
+- **明确边界**：这是本地演示与技术验证项目，不是生产财务系统；没有生产级身份认证、多实例分布式锁、公网部署与真实财务数据处理能力。
+
+维护者可通过 [开发交接说明](docs/agent-handoff.md) 和 [开发任务台账](TASKS.md) 查看历史开发过程；它们不属于普通使用者的快速上手路径。
 
 ---
 
