@@ -232,6 +232,8 @@ mvn test                       # 后端全量测试
 cd frontend && npm run verify  # 前端类型检查、Lint、Vitest、构建
 ```
 
+GitHub Actions 除原有 Java 全新检出矩阵外，现增加独立的 `frontend-quality` Job。2026-11-25 的 PR 验证中，前端 **63 项测试通过**，后端全新检出矩阵在 macOS、Windows、Ubuntu（Maven Wrapper）及 Ubuntu（Maven 3.6.3）全部通过；后端测试为 **353 passed**。
+
 进程级检查脚本都在 `scripts/`，跑在已打好的 JAR 上（合成数据、独立临时库、只走 loopback）：
 
 | 脚本 | 检查内容 | 是否调用模型 |
@@ -316,6 +318,10 @@ cd frontend && npm run verify  # 前端类型检查、Lint、Vitest、构建
 - **明确边界**：这是本地演示与技术验证项目，不是生产财务系统；没有生产级身份认证、多实例分布式锁、公网部署与真实财务数据处理能力。
 
 维护者可通过 [开发交接说明](docs/agent-handoff.md) 和 [开发任务台账](TASKS.md) 查看历史开发过程；它们不属于普通使用者的快速上手路径。
+
+## License
+
+当前仓库尚未提供项目级 `LICENSE` 文件。官方比赛原件、第三方依赖和其他素材仍受其各自原始授权约束；在明确添加许可证前，不应将仓库公开理解为允许自由复制、修改或再分发。
 
 ---
 
